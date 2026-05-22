@@ -2,39 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
+use App\Models\Domain;
+use App\Models\Link;
+use Symfony\Component\HttpFoundation\Response;
 
-class RedirectController extends LinksController
+class RedirectController extends Controller
 {
-    public function __construct()
+    /**
+     * Handle the incoming redirect request.
+     */
+    public function __invoke(string $hash): Response
     {
-        parent::__construct();
-    }
+        $destinationUrl = Link::resolveHash($hash);
 
-    public function redirect($key)
-    {
-        if ($url = Cache::get($key)) {
-            return $this->anonymousRedirect(url($url));
+        if (! $destinationUrl) {
+            abort(404);
         }
 
-        if ($link = $this->hashExists($key)) {
-            $this->cacheLink($link);
-            $url = $this->url_service->unParseUrlFromDb($link);
+        $host = parse_url($destinationUrl, PHP_URL_HOST);
+        $domainStatus = $host ? Domain::isAllowed($host) : null;
 
-            return $this->anonymousRedirect(url($url));
-        }
-
-        return abort(404, 'Link not found!');
-    }
-
-    public function anonymousRedirect($url)
-    {
-        $url = urldecode($url);
-        $url = html_entity_decode($url);
-
-        return response()->view('anonymous', compact('url'))
-            ->setExpires(Carbon::now()->addHours(1))
-            ->header('Cache-Control', 'public,max-age=' . (3600) . ',s-maxage=' . (3600));
+        return response()
+            ->view('interstitial', [
+                'url' => $destinationUrl,
+                'autoRedirect' => $domainStatus === true,
+                'blocked' => $domainStatus === false,
+            ])
+            ->header('Cache-Control', 'no-store');
     }
 }

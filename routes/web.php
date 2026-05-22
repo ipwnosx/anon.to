@@ -1,30 +1,32 @@
 <?php
 
-Route::group(['middleware' => 'auth'], function () {
-    Route::group(['prefix' => 'my'], function () {
-        Route::get('/', 'My\MyLinksController@index');
-    });
+use App\Http\Controllers\RedirectController;
+use Illuminate\Support\Facades\Route;
 
-    Route::group(['prefix' => 'admin', 'middleware' => 'admin'], function () {
-        Route::get('links', 'My\MyLinksController@index');
-        Route::get('reports', 'Admin\AdminController@reports');
-    });
+Route::livewire('/', 'pages::home')->name('home');
 
-    Route::delete('delete/link', 'My\MyLinksController@delete')->middleware(['admin']);
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::livewire('my', 'pages::my-links')->name('my-links');
 });
 
-Auth::routes();
-Route::get('activate/{token}', 'Auth\ActivationController@activate');
+Route::livewire('report', 'pages::report')->name('report');
+Route::livewire('privacy', 'pages::privacy')->name('privacy');
+Route::livewire('terms', 'pages::terms')->name('terms');
+Route::livewire('about', 'pages::about')->name('about');
+Route::livewire('integrate', 'pages::integrate')->name('integrate');
 
-Route::get('report', 'ReportLinkController@report');
-Route::post('report', 'ReportLinkController@postReport');
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(function () {
+    Route::livewire('/', 'pages::admin.dashboard')->name('admin.dashboard');
+    Route::livewire('links', 'pages::admin.links')->name('admin.links');
+    Route::livewire('reports', 'pages::admin.reports')->name('admin.reports');
+    Route::livewire('users', 'pages::admin.users')->name('admin.users');
+    Route::livewire('domains', 'pages::admin.domains')->name('admin.domains');
+    Route::livewire('pulse', 'pages::admin.pulse')->name('admin.pulse');
+});
 
-Route::get('email/unsubscribe', 'StaticPagesController@unsubscribe');
+require __DIR__.'/settings.php';
 
-Route::post('shorten', 'ShortenLinkController@shorten')->middleware(['ajax', 'throttle:20,1']);
-
-Route::get('csrf', function () {
-    return response()->json(csrf_token());
-})->middleware(['ajax']);
-
-Route::get('/', 'HomeController@index');
+Route::get('{hash}', RedirectController::class)
+    ->where('hash', '[A-Za-z0-9]{6}')
+    ->middleware('throttle:30,1')
+    ->name('redirect');
